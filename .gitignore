@@ -7,3 +7,4 @@ __pycache__/
 .DS_Store
 cookies.txt
 db.sqlite3
+staticfiles/
