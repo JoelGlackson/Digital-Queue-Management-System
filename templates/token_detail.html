@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Token #{{ token.token_number }} - {{ token.queue.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .position-circle {
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3.5rem;
+        font-weight: 700;
+        margin: 0 auto;
+    }
+    .waiting { background: linear-gradient(135deg, #ffc107, #fd7e14); color: #000; }
+    .serving { background: linear-gradient(135deg, #198754, #20c997); color: #fff; }
+    .completed { background: linear-gradient(135deg, #6c757d, #adb5bd); color: #fff; }
+    .cancelled { background: linear-gradient(135deg, #dc3545, #f5a9a9); color: #fff; }
+    .no_show { background: linear-gradient(135deg, #6c757d, #adb5bd); color: #fff; }
+    .pulse { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    .status-timeline .timeline-item { position: relative; padding-left: 30px; margin-bottom: 20px; }
+    .status-timeline .timeline-item:last-child { margin-bottom: 0; }
+    .status-timeline .timeline-item::before {
+        content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: #dee2e6;
+    }
+    .status-timeline .timeline-item.completed::before { background: #198754; }
+    .status-timeline .timeline-item.current::before { background: #ffc107; }
+    .status-timeline .timeline-icon {
+        position: absolute; left: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%;
+        background: #dee2e6; border: 3px solid #fff; box-shadow: 0 0 0 2px #dee2e6;
+    }
+    .status-timeline .timeline-item.completed .timeline-icon { background: #198754; box-shadow: 0 0 0 2px #198754; }
+    .status-timeline .timeline-item.current .timeline-icon { background: #ffc107; box-shadow: 0 0 0 2px #ffc107; animation: pulse 1.5s infinite; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <!-- Token Header -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center flex-wrap">
+                <div>
+                    <h4 class="mb-1"><i class="bi bi-ticket-perforated me-2"></i>Token #{{ token.token_number }}</h4>
+                    <p class="mb-0 small">{{ token.queue.service_center.name }} - {{ token.queue.name }}</p>
+                </div>
+                <span class="badge {% if token.status == 'waiting' %}bg-warning text-dark{% elif token.status == 'serving' %}bg-success{% elif token.status == 'completed' %}bg-secondary{% elif token.status == 'cancelled' %}bg-danger{% else %}bg-dark{% endif %} fs-6 px-3 py-2 mt-2">
+                    {{ token.get_status_display }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Name:</strong> {{ token.user_name }}</p>
+                        {% if token.user_phone %}<p class="mb-1"><strong>Phone:</strong> {{ token.user_phone }}</p>{% endif %}
+                        {% if token.user_email %}<p class="mb-1"><strong>Email:</strong> {{ token.user_email }}</p>{% endif %}
+                    </div>
+                    <div class="col-md-6 text-md-end">
+                        <p class="mb-1"><strong>Joined:</strong> {{ token.created_at|date:"M d, Y H:i" }}</p>
+                        {% if token.called_at %}<p class="mb-1"><strong>Called:</strong> {{ token.called_at|date:"M d, Y H:i" }}</p>{% endif %}
+                        {% if token.started_at %}<p class="mb-1"><strong>Service Started:</strong> {{ token.started_at|date:"M d, Y H:i" }}</p>{% endif %}
+                        {% if token.completed_at %}<p class="mb-1"><strong>Completed:</strong> {{ token.completed_at|date:"M d, Y H:i" }}</p>{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Position & Wait Time -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-body text-center">
+                <div class="mb-4">
+                    <div class="position-circle waiting pulse" id="position-circle">
+                        <span id="position-number">{{ token.position }}</span>
+                    </div>
+                    <p class="text-muted mt-2 mb-0">Your position in queue</p>
+                </div>
+
+                <div class="row text-center mb-4">
+                    <div class="col-6">
+                        <div class="p-3 bg-light rounded">
+                            <h2 class="mb-0 text-primary" id="token-number">{{ token.token_number }}</h2>
+                            <small class="text-muted">Token Number</small>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 bg-light rounded">
+                            <h2 class="mb-0 text-warning" id="wait-time">{{ token.estimated_wait_time }} min</h2>
+                            <small class="text-muted">Est. Wait Time</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                    <button type="button" class="btn btn-outline-primary" id="refresh-btn">
+                        <i class="bi bi-arrow-clockwise me-1"></i>Refresh Status
+                    </button>
+                    {% if token.status in 'waiting serving' %}
+                    <button type="button" class="btn btn-outline-danger" id="cancel-btn">
+                        <i class="bi bi-x-circle me-1"></i>Cancel Token
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Timeline -->
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header bg-light">
+                <h5 class="mb-0"><i class="bi bi-clock-history me-2"></i>Status Timeline</h5>
+            </div>
+            <div class="card-body">
+                <div class="status-timeline">
+                    <div class="timeline-item {% if token.status != 'waiting' %}completed{% elif token.status == 'waiting' %}current{% endif %}">
+                        <span class="timeline-icon"></span>
+                        <strong>Joined Queue</strong>
+                        <br><small class="text-muted">{{ token.created_at|date:"M d, Y H:i" }}</small>
+                    </div>
+                    {% if token.called_at %}
+                    <div class="timeline-item {% if token.status not in 'waiting serving' %}completed{% elif token.status == 'serving' %}current{% endif %}">
+                        <span class="timeline-icon"></span>
+                        <strong>Called to Counter</strong>
+                        <br><small class="text-muted">{{ token.called_at|date:"M d, Y H:i" }}</small>
+                    </div>
+                    {% endif %}
+                    {% if token.started_at %}
+                    <div class="timeline-item {% if token.status not in 'waiting serving completed' %}completed{% elif token.status == 'completed' %}current{% endif %}">
+                        <span class="timeline-icon"></span>
+                        <strong>Service Started</strong>
+                        <br><small class="text-muted">{{ token.started_at|date:"M d, Y H:i" }}</small>
+                    </div>
+                    {% endif %}
+                    {% if token.completed_at %}
+                    <div class="timeline-item completed">
+                        <span class="timeline-icon"></span>
+                        <strong>Service Completed</strong>
+                        <br><small class="text-muted">{{ token.completed_at|date:"M d, Y H:i" }}</small>
+                    </div>
+                    {% endif %}
+                    {% if token.cancelled_at %}
+                    <div class="timeline-item completed">
+                        <span class="timeline-icon" style="background: #dc3545; box-shadow: 0 0 0 2px #dc3545;"></span>
+                        <strong>Token Cancelled</strong>
+                        <br><small class="text-muted">{{ token.cancelled_at|date:"M d, Y H:i" }}</small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Queue Info -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-light">
+                <h5 class="mb-0"><i class="bi bi-info-circle me-2"></i>Queue Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Queue:</strong> {{ token.queue.name }}</p>
+                        <p class="mb-1"><strong>Location:</strong> {{ token.queue.service_center.name }}</p>
+                        <p class="mb-1"><strong>Address:</strong> {{ token.queue.service_center.address }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Avg Service Time:</strong> {{ token.queue.estimated_service_time }} min/person</p>
+                        <p class="mb-1"><strong>Queue Status:</strong>
+                            <span class="badge {% if token.queue.status == 'open' %}bg-success{% elif token.queue.status == 'paused' %}bg-warning{% else %}bg-danger{% endif %}">
+                                {{ token.queue.get_status_display }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/token_detail.js' %}"></script>
+<script>
+    window.tokenUuid = "{{ token.uuid }}";
+</script>
+{% endblock %}

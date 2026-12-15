@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard - Queue Manager{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+        <div>
+            <h1 class="h3 mb-1"><i class="bi bi-speedometer2 me-2"></i>Admin Dashboard</h1>
+            <p class="text-muted mb-0">Manage queues and monitor service centers</p>
+        </div>
+        <a href="{% url 'queues:index' %}" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-1"></i>View All Queues
+        </a>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card stat-card-primary shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Total Service Centers</p>
+                            <h2 class="mb-0 fw-bold">{{ stats.total_centers }}</h2>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 p-3 rounded-circle">
+                            <i class="bi bi-building fs-1 text-primary"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card stat-card-success shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Active Queues</p>
+                            <h2 class="mb-0 fw-bold">{{ stats.active_queues }}</h2>
+                        </div>
+                        <div class="bg-success bg-opacity-10 p-3 rounded-circle">
+                            <i class="bi bi-list-check fs-1 text-success"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card stat-card-warning shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Waiting Tokens</p>
+                            <h2 class="mb-0 fw-bold">{{ stats.waiting_tokens }}</h2>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 p-3 rounded-circle">
+                            <i class="bi bi-people fs-1 text-warning"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6">
+            <div class="card stat-card stat-card-info shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <p class="text-muted mb-1 small">Tokens Served Today</p>
+                            <h2 class="mb-0 fw-bold">{{ stats.served_today }}</h2>
+                        </div>
+                        <div class="bg-info bg-opacity-10 p-3 rounded-circle">
+                            <i class="bi bi-check-circle fs-1 text-info"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Service Centers Overview -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="bi bi-building me-2"></i>Service Centers</h5>
+                    <a href="{% url 'admin:index' %}?app=queues&model=servicecenter" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-gear me-1"></i>Manage in Admin
+                    </a>
+                </div>
+                <div class="card-body p-0">
+                    {% if centers %}
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Location</th>
+                                    <th>Contact</th>
+                                    <th>Queues</th>
+                                    <th>Active Queues</th>
+                                    <th>Waiting Tokens</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for center in centers %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ center.name }}</strong>
+                                    </td>
+                                    <td>
+                                        <i class="bi bi-geo-alt text-muted me-1"></i>{{ center.address|truncatechars:40 }}
+                                    </td>
+                                    <td>
+                                        {% if center.phone %}<i class="bi bi-telephone text-muted me-1"></i>{{ center.phone }}<br>{% endif %}
+                                        {% if center.email %}<i class="bi bi-envelope text-muted me-1"></i>{{ center.email }}{% endif %}
+                                    </td>
+                                    <td>{{ center.queue_count }}</td>
+                                    <td>
+                                        <span class="badge bg-success">{{ center.active_queues }}</span>
+                                    </td>
+                                    <td>{{ center.waiting_tokens }}</td>
+                                    <td>
+                                        <span class="badge {% if center.is_active %}bg-success{% else %}bg-secondary{% endif %}">
+                                            {% if center.is_active %}Active{% else %}Inactive{% endif %}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <a href="{% url 'queues:admin_queue_detail' center.id %}" class="btn btn-outline-primary" title="View Queues">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            <a href="{% url 'admin:index' %}queues/servicecenter/{{ center.id }}/change/" class="btn btn-outline-secondary" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-building fs-1 text-muted mb-3"></i>
+                        <h5 class="text-muted">No Service Centers</h5>
+                        <p class="text-muted mb-3">Create your first service center to get started</p>
+                        <a href="{% url 'admin:index' %}queues/servicecenter/add/" class="btn btn-primary">
+                            <i class="bi bi-plus-circle me-1"></i>Add Service Center
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0"><i class="bi bi-lightning me-2"></i>Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <a href="{% url 'admin:index' %}queues/servicecenter/add/" class="btn btn-outline-primary w-100 py-3">
+                                <i class="bi bi-building-add fs-4 d-block mb-2"></i>
+                                Add Service Center
+                            </a>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="{% url 'admin:index' %}queues/queue/add/" class="btn btn-outline-success w-100 py-3">
+                                <i class="bi bi-plus-square fs-4 d-block mb-2"></i>
+                                Create Queue
+                            </a>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="{% url 'admin:index' %}queues/token/" class="btn btn-outline-info w-100 py-3">
+                                <i class="bi bi-ticket-perforated fs-4 d-block mb-2"></i>
+                                View All Tokens
+                            </a>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="{% url 'admin:index' %}queues/queueanalytics/" class="btn btn-outline-warning w-100 py-3">
+                                <i class="bi bi-graph-up fs-4 d-block mb-2"></i>
+                                View Analytics
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
